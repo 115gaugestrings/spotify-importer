@@ -20,29 +20,31 @@ def sign(params):
     return hashlib.md5(joined.encode("utf-8")).hexdigest()
 print(len(API_KEY), len(API_SECRET))
 
+def describe(play):
+    message = f"{play['master_metadata_album_artist_name']} - {play['master_metadata_track_name']}"
+    return message
+
 folder = Path.home() / "Desktop" / "spotify-data"
 all_plays = []
-for n in range(4):
-    file = folder / f"StreamingHistory_music_{n}.json"
-    print(file)
+for file in sorted(folder.glob("Streaming_History_Audio*.json")):
+    print(file.name)
     with open(file, encoding="utf-8") as f:
         batch = json.load(f)
     all_plays.extend(batch)
-    print(len(batch))
 print(len(all_plays))
 
 good_plays = []
 for play in all_plays:
-    artistName = play['artistName']
-    trackName = play['trackName']
-    msPlayed = play['msPlayed']
+    artistName = play['master_metadata_album_artist_name']
+    trackName = play['master_metadata_track_name']
+    msPlayed = play['ms_played']
     if msPlayed > 30000 and artistName is not None and trackName is not None:
-        moment = datetime.strptime(play['endTime'], "%Y-%m-%d %H:%M")
+        moment = datetime.strptime(play['ts'], "%Y-%m-%dT%H:%M:%SZ")
         start = moment - timedelta(milliseconds=msPlayed)
         play['startTime'] = start
         good_plays.append(play)
 print(len(good_plays))
-print(good_plays[0])
+print(describe(good_plays[0]))
 
 end = datetime.now()
 progress_file = Path("progress.json")
@@ -75,14 +77,9 @@ print(todays_plays[-1]['newTime'])
 progress = {'next_index': start_index + len(todays_plays), 'last_end': end.isoformat()}
 print(progress)
 
-if not True:
+if not DRY_RUN:
     with open("progress.json", "w", encoding="utf-8") as f:
         json.dump(progress, f)
-
-def describe(play):
-    message = f"{play['artistName']} - {play['trackName']}"
-    return message
-print(describe(good_plays[0]))
 
 def call_lastfm(params):
     params['api_key'] = API_KEY
@@ -107,3 +104,15 @@ else:
     with open("config.json", "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2)
 print("Logged in. Session key length:", len(SESSION_KEY))
+
+for pos in range(0, len(todays_plays), 50):
+    group = todays_plays[pos : pos + 50]
+    params = {'method': 'track.scrobble', 'sk': SESSION_KEY}
+    j=0
+    for play in group:
+        params[f'artist[{j}]'] = play['master_metadata_album_artist_name']
+        params[f'track[{j}]'] = play['master_metadata_track_name']
+        params[f'timestamp[{j}]'] = str(int(play['newTime'].timestamp()))
+        j = j + 1
+print(len(params))
+print(params['artist[0]'], '-', params['track[0]'], '-', params['timestamp[0]'])
