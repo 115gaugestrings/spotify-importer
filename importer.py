@@ -24,6 +24,9 @@ def describe(play):
     message = f"{play['master_metadata_album_artist_name']} - {play['master_metadata_track_name']}"
     return message
 
+def get_start(play):
+    return play['startTime']
+
 folder = Path.home() / "Desktop" / "spotify-data"
 all_plays = []
 for file in sorted(folder.glob("Streaming_History_Audio*.json")):
@@ -38,13 +41,16 @@ for play in all_plays:
     artistName = play['master_metadata_album_artist_name']
     trackName = play['master_metadata_track_name']
     msPlayed = play['ms_played']
-    if msPlayed > 30000 and artistName is not None and trackName is not None:
+    if msPlayed > 30000 and artistName is not None and trackName is not None and not play['incognito_mode']:
         moment = datetime.strptime(play['ts'], "%Y-%m-%dT%H:%M:%SZ")
         start = moment - timedelta(milliseconds=msPlayed)
         play['startTime'] = start
         good_plays.append(play)
+good_plays.sort(key=get_start)
 print(len(good_plays))
 print(describe(good_plays[0]))
+print(good_plays[0]['startTime'],
+good_plays[-1]['startTime'])
 
 end = datetime.now()
 progress_file = Path("progress.json")
@@ -113,6 +119,9 @@ for pos in range(0, len(todays_plays), 50):
         params[f'artist[{j}]'] = play['master_metadata_album_artist_name']
         params[f'track[{j}]'] = play['master_metadata_track_name']
         params[f'timestamp[{j}]'] = str(int(play['newTime'].timestamp()))
+        album = play['master_metadata_album_album_name']
+        if album is not None:
+            params[f'album[{j}]'] = album
         j = j + 1
 print(len(params))
 print(params['artist[0]'], '-', params['track[0]'], '-', params['timestamp[0]'])
