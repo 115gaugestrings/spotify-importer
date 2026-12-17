@@ -123,5 +123,5 @@ for pos in range(0, len(todays_plays), 50):
         if album is not None:
             params[f'album[{j}]'] = album
         j = j + 1
-print(len(params))
-print(params['artist[0]'], '-', params['track[0]'], '-', params['timestamp[0]'])
+    if DRY_RUN:
+        print(f"Would send {len(group)} scrobbles, starting with {params['artist[0]']} - {params['track[0]']}")
