@@ -7,6 +7,7 @@ import urllib.parse
 import urllib.request
 import urllib.error
 import time
+print("Run started at", datetime.now())
 DAILY_LIMIT = 2800
 DRY_RUN = False
 with open("config.json", encoding="utf-8") as f:
@@ -45,7 +46,7 @@ def count_before_limit(reply):
         k = k + 1
     return None
 
-folder = Path.home() / "Desktop" / "spotify-data"
+folder = Path.home() / "spotify-data"
 all_plays = []
 for file in sorted(folder.glob("Streaming_History_Audio*.json")):
     print(file.name)
@@ -85,6 +86,8 @@ print(start_index)
 oldest_allowed = end - timedelta(days=13)
 if begin < oldest_allowed:
     begin = oldest_allowed
+if end - begin < timedelta(hours=20):
+    sys.exit("Last run was less than 20 hours ago, so skipping today to keep timestamps spread out.")
 
 todays_plays = good_plays[start_index : start_index + DAILY_LIMIT]
 if len(todays_plays) == 0:
