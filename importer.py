@@ -8,7 +8,7 @@ import urllib.request
 import urllib.error
 import time
 DAILY_LIMIT = 2800
-DRY_RUN = True
+DRY_RUN = False
 with open("config.json", encoding="utf-8") as f:
     config = json.load(f)
 
