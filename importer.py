@@ -6,6 +6,7 @@ import hashlib
 import urllib.parse
 import urllib.request
 import urllib.error
+import time
 DAILY_LIMIT = 2800
 DRY_RUN = True
 with open("config.json", encoding="utf-8") as f:
@@ -27,6 +28,22 @@ def describe(play):
 
 def get_start(play):
     return play['startTime']
+
+def save_progress(next_index, last_end):
+    progress = {'next_index': next_index, 'last_end': last_end.isoformat()}
+    with open("progress.json", "w", encoding="utf-8") as f:
+        json.dump(progress, f)
+
+def count_before_limit(reply):
+    results = reply['scrobbles']['scrobble']
+    if not isinstance(results, list):
+        results = [results]
+    k = 0
+    for result in results:
+        if result['ignoredMessage']['code'] == '5':
+            return k
+        k = k + 1
+    return None
 
 folder = Path.home() / "Desktop" / "spotify-data"
 all_plays = []
@@ -81,14 +98,8 @@ for play in todays_plays:
 print(todays_plays[0]['newTime'])
 print(todays_plays[-1]['newTime'])
 
-progress = {'next_index': start_index + len(todays_plays), 'last_end': end.isoformat()}
-print(progress)
-
-if not DRY_RUN:
-    with open("progress.json", "w", encoding="utf-8") as f:
-        json.dump(progress, f)
-
 def call_lastfm(params):
+    params = dict(params)
     params['api_key'] = API_KEY
     params['api_sig'] = sign(params)
     params['format'] = 'json'
@@ -129,3 +140,24 @@ for pos in range(0, len(todays_plays), 50):
         j = j + 1
     if DRY_RUN:
         print(f"Would send {len(group)} scrobbles, starting with {params['artist[0]']} - {params['track[0]']}")
+    else:
+        for attempt in range(3):
+            reply = call_lastfm(params)
+            if 'error' in reply and reply['error'] in (11, 16):
+                print("Last.fm is busy, waiting 30 seconds and trying again...")
+                time.sleep(30)
+            else:
+                break
+        if 'error' in reply and reply['error'] == 9:
+            sys.exit("Your Last.fm log in stopped working. Delete the session_key line from config.json, then run again to log in.")
+        if 'error' in reply:
+            sys.exit(f"Last.fm error {reply['error']}: {reply['message']}")
+        attr = reply['scrobbles']['@attr']
+        print(f"Sent group starting at {pos}: accepted {attr['accepted']}, ignored {attr['ignored']}")
+        keep = count_before_limit(reply)
+        if keep is not None:
+            if keep > 0:
+                save_progress(start_index + pos + keep, group[keep - 1]['newTime'] + gap)
+            sys.exit("Daily scrobble limit reached. Progress saved, so run again tomorrow!")
+        save_progress(start_index + pos + len(group), group[-1]['newTime'] + gap)
+        time.sleep(1)
