@@ -5,6 +5,7 @@ import sys
 import hashlib
 import urllib.parse
 import urllib.request
+import urllib.error
 DAILY_LIMIT = 2800
 DRY_RUN = True
 with open("config.json", encoding="utf-8") as f:
@@ -91,10 +92,13 @@ def call_lastfm(params):
     params['api_key'] = API_KEY
     params['api_sig'] = sign(params)
     params['format'] = 'json'
-    url = "https://ws.audioscrobbler.com/2.0/?" + urllib.parse.urlencode(params)
-    request = urllib.request.Request(url, headers={'User-Agent': 'spotify-importer/0.1'})
-    with urllib.request.urlopen(request) as response:
-        reply = json.load(response)
+    body = urllib.parse.urlencode(params).encode("utf-8")
+    request = urllib.request.Request("https://ws.audioscrobbler.com/2.0/", data=body, headers={'User-Agent': 'spotify-importer/0.1'})
+    try:
+        with urllib.request.urlopen(request) as response:
+            reply = json.load(response)
+    except urllib.error.HTTPError as error:
+        reply = json.load(error)  
     return reply
 
 if 'session_key' in config:
