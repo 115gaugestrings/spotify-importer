@@ -7,6 +7,7 @@ import urllib.parse
 import urllib.request
 import urllib.error
 import time
+import socket
 print("Run started at", datetime.now())
 DAILY_LIMIT = 2800
 DRY_RUN = False
@@ -34,6 +35,13 @@ def save_progress(next_index, last_end):
     progress = {'next_index': next_index, 'last_end': last_end.isoformat()}
     with open("progress.json", "w", encoding="utf-8") as f:
         json.dump(progress, f)
+
+def internet_is_up():
+    try: 
+        socket.gethostbyname("ws.audioscrobbler.com")
+        return True
+    except OSError:
+        return False
 
 def count_before_limit(reply):
     results = reply['scrobbles']['scrobble']
@@ -115,6 +123,14 @@ def call_lastfm(params):
         reply = json.load(error)  
     return reply
 
+for attempt in range(60):
+    if internet_is_up():
+        break
+    print("No internet yet. Connect to Wi-Fi or your hotspot. Checking again in 30 seconds...")
+    time.sleep(30)
+
+if not internet_is_up():
+    sys.exit("Still no internet after 30 minutes, so nothing was sent. Run it later by hand.")
 if 'session_key' in config:
     SESSION_KEY = config['session_key']
 else:

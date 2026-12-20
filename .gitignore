@@ -2,3 +2,4 @@ config.json
 *.json
 .DS_Store
 importer.log
+__pycache__/
