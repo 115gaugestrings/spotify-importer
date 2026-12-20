@@ -12,8 +12,10 @@ This was my first Python script. It uses only Python's standard library, so ther
    - has an artist and a track name (skips podcasts and removed songs)
    - not from a private (incognito) session
 3. Sorts them oldest first.
-4. Sends up to 2,800 per run to Last.fm, in groups of 50, then saves where it stopped.
-5. The next run picks up right after the last play that got through.
+4. Waits for an internet connection, if there isn't one yet.
+5. Sends up to 2,800 per run to Last.fm, in groups of 50, then saves where it stopped.
+6. Prints any play Last.fm refuses, with the reason.
+7. The next run picks up right after the last play that got through.
 
 ### Important: the dates are not your real listening dates
 
@@ -92,6 +94,22 @@ Run it **once a day**. The script protects itself:
 - **Hit Last.fm's daily limit?** It stops, saves the exact spot, and continues next time.
 - **Last.fm busy (errors 11 or 16)?** It waits 30 seconds and tries again, up to 3 times.
 - **Login stopped working (error 9)?** It tells you to delete `session_key` from `config.json` and run again to log in.
+- **No internet?** Before logging in, it checks every 30 seconds for up to 30 minutes, printing `No internet yet. Connect to Wi-Fi or your hotspot...`. That leaves time to connect (handy right after the Mac wakes up, or on a phone hotspot). If there's still no internet after 30 minutes, it stops without sending anything.
+- **Last.fm refused a play?** It prints the song and Last.fm's reason code, for example:
+
+  ```
+  Sent group starting at 2700: accepted 49, ignored 1
+  ignored: Some Artist - Some Song (reason code 1)
+  ```
+
+  | Code | Meaning |
+  |---|---|
+  | 1 | Artist name ignored (Last.fm doesn't trust it) |
+  | 2 | Track name ignored |
+  | 3 | Timestamp too old |
+  | 4 | Timestamp in the future |
+
+  An occasional ignored play is normal. Code 5 (daily limit) isn't listed this way, because it's handled by stopping and saving progress.
 
 Progress is saved after every group of 50, so a crash never loses more than one group or sends anything twice.
 
@@ -145,13 +163,25 @@ See the latest output:
 tail -n 20 ~/spotify-importer/importer.log
 ```
 
+List every run, one line each:
+
+```bash
+grep "Run started" ~/spotify-importer/importer.log
+```
+
+Find plays Last.fm refused:
+
+```bash
+grep "ignored:" ~/spotify-importer/importer.log
+```
+
 Turn it off:
 
 ```bash
 launchctl bootout gui/$(id -u)/local.spotify-importer
 ```
 
-If the Mac is asleep at 9 pm, the job runs when it wakes. If it's off, that day is skipped.
+If the Mac is asleep at 9 pm, the job runs when it wakes, and then waits up to 30 minutes for you to connect to the internet. If the Mac is off, or there's no internet within 30 minutes, nothing is sent that day. Run it by hand later (`python3 importer.py` from the project folder); the 20-hour check stops it from running twice.
 
 ## Files
 
