@@ -54,6 +54,17 @@ def count_before_limit(reply):
         k = k + 1
     return None
 
+def report_ignored(reply, group):
+    results = reply['scrobbles']['scrobble']
+    if not isinstance(results, list):
+        results = [results]
+    k = 0
+    for result in results:
+        code = result['ignoredMessage']['code']
+        if code != '0' and code != '5':
+            print(f"ignored: {describe(group[k])} (reason code {code})")
+        k = k + 1
+
 folder = Path.home() / "spotify-data"
 all_plays = []
 for file in sorted(folder.glob("Streaming_History_Audio*.json")):
@@ -173,6 +184,7 @@ for pos in range(0, len(todays_plays), 50):
             sys.exit(f"Last.fm error {reply['error']}: {reply['message']}")
         attr = reply['scrobbles']['@attr']
         print(f"Sent group starting at {pos}: accepted {attr['accepted']}, ignored {attr['ignored']}")
+        report_ignored(reply, group)
         keep = count_before_limit(reply)
         if keep is not None:
             if keep > 0:
